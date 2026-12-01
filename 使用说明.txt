@@ -71,6 +71,9 @@ Zynq-7000 QSPI 固化工具（通用版）
   3. boot mode 必须是 JTAG（MIO[5:3]=000）或 QSPI（001）。
      报 "Problem in running uboot" 时先回来看拨码，别先怀疑 FSBL。
   4. 换过板子/下载器后先跑 reset，清掉 hw_server 缓存的幽灵电缆。
+  5. 一定通过 jtag_tool.bat 启动。仓库里的 .ps1 不带 UTF-8 BOM，bat 首次
+     运行会自动补上；直接右键运行 ps1、或在 Windows PowerShell 5.1 下拉跑
+     ps1，会因为中文解码错位而报一堆 "Missing closing '}'" 之类的语法错误。
 
 七、发布到 CSDN
   Zynq固化踩坑-CSDN.md 可直接粘贴；代码片段用 ```powershell / ```bat 包裹。
