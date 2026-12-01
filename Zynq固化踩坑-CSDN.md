@@ -342,3 +342,51 @@ jtag_tool.bat flash -SearchRoot "D:\prj1;E:\prj2"   :: 临时换搜索范围
 5. 还不行 → 检查 FSBL 的 `ps7_post_config` 是否关掉了 DAP，以及 FSBL 与硬件平台是否匹配
 
 一句话记住：**`Given target do not exist` 是「没告诉它烧哪个器件」，`Problem in running uboot` 是「FSBL 跳过去以后 U-Boot 没应答」**。两句报错完全在不同的阶段，不要混在一起查。
+
+---
+
+## 附：把脚本发出去之后踩到的编码坑
+
+前面四个坑都在板子和参数上，这个坑出现在「把工具发给别人」之后，和 Zynq 没关系，但一样能让人卡半天。
+
+**现象**：同一个 `jtag_tool.ps1`，我自己本机跑得好好的，别人下载后用 Windows PowerShell 5.1 一跑，直接一屏解析错误：
+
+```
+At C:\...\jtag_tool.ps1:74 char:25
++ function Find-SdkBinAll {
++                         ~
+Missing closing '}' in statement block or type definition.
+At C:\...\jtag_tool.ps1:92 char:64
++                 Where-Object { $_.Root -match '^[A-Za-z]:\\$' })
++                                                                ~
+Unexpected token ')' in expression or statement.
+```
+
+报错行号和内容完全对不上，看上去像脚本本身写坏了，其实文件一个字符都没错。
+
+**原因**：Windows PowerShell 5.1 打开 `.ps1` 时，如果文件是 UTF-8 **不带 BOM**，它会按系统 ANSI 码页（中文系统是 GBK）解码。UTF-8 的中文字节被当成 GBK 拆，会切出半个字符，把字符串字面量的引号吃掉，语法结构就崩了。
+
+PowerShell 7（pwsh）默认按 UTF-8 读，所以在本机用 pwsh 测永远测不出来——这也是它特别容易被忽略的原因。本地能跑，不代表别人能跑。
+
+**判定方法**：看文件头三个字节。
+
+```powershell
+$b = [IO.File]::ReadAllBytes('jtag_tool.ps1')
+"{0:X2} {1:X2} {2:X2}" -f $b[0], $b[1], $b[2]
+# EF BB BF = 带 BOM
+# 3C 23 0A = 无 BOM（就是 "<#" 加换行）
+```
+
+**改法一**：把 `.ps1` 存成「UTF-8 with BOM」。VS Code 右下角编码 → Save with Encoding → UTF-8 with BOM；记事本另存为 UTF-8 也会带 BOM。
+
+**改法二**：让入口 `.bat` 在启动前检查并补 BOM，已经有了就跳过，只跑一次：
+
+```bat
+"%PSEXE%" -NoProfile -ExecutionPolicy Bypass -Command "$f='%~dp0jtag_tool.ps1'; $b=[IO.File]::ReadAllBytes($f); if(-not($b.Length -ge 3 -and $b[0] -eq 239 -and $b[1] -eq 187 -and $b[2] -eq 191)){ $t=[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8); [IO.File]::WriteAllText($f,$t,(New-Object Text.UTF8Encoding($true))) }" >nul 2>nul
+```
+
+这段命令本身必须全是 ASCII，否则又会掉进同一个坑。
+
+还有个容易忽略的细节：从 GitHub 网页或接口下载的 `.ps1` 通常**不带 BOM**（存的是裸 UTF-8），所以「我本地好好的」和「别人下载下来就跑不了」完全可以同时成立。
+
+一句话总结：**不要把 `.ps1` 无 BOM 地发出去，也不要用 pwsh 去验证 5.1 的兼容性。**
