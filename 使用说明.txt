@@ -1,0 +1,77 @@
+Zynq-7000 QSPI 固化工具（通用版）
+================================
+
+入口：jtag_tool.bat（双击进菜单）
+文档：Zynq固化踩坑-CSDN.md
+
+一、环境怎么配
+  不需要先配。首次运行自动查找 program_flash.bat，把结果写进同目录的
+  jtag_tool.ini，之后每次直接读，不再扫盘。
+
+  查找顺序：
+    1. 环境变量 XILINX_SDK / XILINX_VITIS / XILINX_VIVADO / XILINX
+    2. 各盘符常见布局：
+         Xilinx\SDK\*\bin        Xilinx\Vitis\*\bin
+         vivado\SDK\*\bin        vivado\Vitis\*\bin
+         Program Files\Xilinx\...
+       SDK / Vitis 优先，Vivado 的 bin 兜底
+    3. PATH 里的 program_flash.bat
+
+  判定标准只有一条：目录下有没有 program_flash.bat。
+  装了多套时会把候选全列出来，并说明用了哪一个。
+
+  一个都找不到，会直接问你要目录，不会拿不存在的路径硬跑然后报一堆错。
+
+二、jtag_tool.ini（首次运行自动生成，可随时改）
+  格式：key = value，# 后面是注释
+
+  sdk_bin      = C:\Xilinx\SDK\2018.3\bin    # 留空 = 每次自动探测
+  url          = tcp:127.0.0.1:3121          # 远程 hw_server 也能填
+  port         = 3121                        # 判断 hw_server 有没有起来
+  flash_type   = qspi-x4-single
+  search_roots = D:\prj;E:\prj2              # 自动找 .bin 的根目录，分号分隔
+  verify       = 1                           # 0 = 跳过写后校验
+
+  search_roots 留空时，只在脚本所在目录和当前目录里找 bin。
+  取值优先级：命令行参数 > ini > 自动探测 > 内置默认。
+
+三、子命令
+  jtag_tool.bat list        只扫 JTAG 链（只读，不碰板子）
+  jtag_tool.bat restart     只重启 hw_server（不扫链）
+  jtag_tool.bat reset       重置链：重启 + 验证只剩一条 cable
+  jtag_tool.bat flash       烧写 QSPI（自动取 arm_dap 的 target_id）
+
+四、带参数示例
+  jtag_tool.bat flash "D:\...\BOOT.bin" "D:\...\FSBL.elf"
+  jtag_tool.bat flash "D:\...\BOOT.bin" -DryRun
+  jtag_tool.bat list  -SdkBin "C:\Xilinx\Vitis\2020.1\bin"
+  jtag_tool.bat reset -Url tcp:192.168.1.50:3121
+  jtag_tool.bat flash -SearchRoot "D:\prj1;E:\prj2"
+
+  可用参数：
+    -SdkBin      指定 SDK/Vitis 的 bin 目录
+    -Url         指定 hw_server 地址
+    -Port        指定端口（默认从 url 里取）
+    -FlashType   默认 qspi-x4-single，x1 的板子改 qspi-x1-single
+    -SearchRoot  临时换找 bin 的根目录，分号分隔
+    -Yes         跳过确认
+    -NoVerify    跳过校验
+    -DryRun      只打印命令，不写入
+    -NoConfig    忽略 ini
+
+五、日志
+  每次烧写在本目录 logs\ 下生成 flash_日期时间.log。
+  2018.3 的 program_flash 失败时也可能返回 exit code 0，所以成功与否
+  只看输出里有没有 "Flash Operation Successful"。
+
+六、使用注意
+  1. restart / reset 会结束 hw_server，SDK 那边会掉线，之后要重新 Open Target。
+     别在别人正在烧板子的时候跑这两个。
+  2. flash 会擦写 Flash，执行前会二次确认；只想看命令用 -DryRun。
+  3. boot mode 必须是 JTAG（MIO[5:3]=000）或 QSPI（001）。
+     报 "Problem in running uboot" 时先回来看拨码，别先怀疑 FSBL。
+  4. 换过板子/下载器后先跑 reset，清掉 hw_server 缓存的幽灵电缆。
+
+七、发布到 CSDN
+  Zynq固化踩坑-CSDN.md 可直接粘贴；代码片段用 ```powershell / ```bat 包裹。
+  工具本身不含任何本机路径，别人改 ini 或加 -SdkBin 就能用。
