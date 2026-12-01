@@ -18,6 +18,8 @@ Zynq-7000（xc7z020）用 Xilinx SDK / Vitis 的 `program_flash` 固化 QSPI 时
 
 ## 用法
 
+> **请通过 `jtag_tool.bat` 启动。** 首次运行它会自动给 `jtag_tool.ps1` 补上 UTF-8 BOM。仓库里的 `.ps1` 本身不带 BOM，直接右键运行、或用 Windows PowerShell 5.1 跑 `.ps1`，会因为中文解码错位而直接报语法错误。走 bat 就没这个问题。
+
 解压后双击 `jtag_tool.bat`，进菜单：
 
 1. 扫描 JTAG 链（只读，不碰板子）
@@ -63,7 +65,7 @@ verify       = 1                           # 0 = 跳过写后校验
 
 ## 依赖
 
-- Windows + PowerShell（5.1 或 7 都可以，脚本带 BOM，中文不会乱码）
+- Windows + PowerShell 5.1 或 7（首次经 `jtag_tool.bat` 启动会自动补 UTF-8 BOM，别跳过 bat 直接跑 `.ps1`）
 - Xilinx SDK 2018.3 或 Vitis（要 `program_flash.bat`）
 - FTDI 驱动（Digilent / Xilinx cable driver）
 
